@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const express = require("express");
@@ -9,13 +10,16 @@ const fs = require("fs");
 const path = require("path");
 
 const app = express();
+
 const PORT = process.env.PORT || 3000;
+const MAX_FILE_SIZE = Number(process.env.MAX_FILE_SIZE) || 25 * 1024 * 1024;
+const MAX_FILES = 5;
 
-const UPLOAD_DIR = path.join(__dirname, "uploads");
-const DATA_DIR = path.join(__dirname, "data");
+const ROOT = __dirname;
+const PUBLIC_DIR = path.join(ROOT, "public");
+const UPLOAD_DIR = path.join(ROOT, "uploads");
+const DATA_DIR = path.join(ROOT, "data");
 const DB_FILE = path.join(DATA_DIR, "files.json");
-
-const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -25,18 +29,39 @@ if (!fs.existsSync(DB_FILE)) {
 }
 
 app.use(helmet({
-  crossOriginResourcePolicy: { policy: "cross-origin" }
+  contentSecurityPolicy: false
 }));
 
-app.use(express.json({ limit: "20kb" }));
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(PUBLIC_DIR));
 
 const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
   standardHeaders: "draft-8",
-  legacyHeaders: false
+  legacyHeaders: false,
+  message: {
+    error: "Too many upload requests. Please try again later."
+  }
 });
+
+const storage = multer.memoryStorage();
+
+const upload = multer({
+  storage,
+  limits: {
+    fileSize: MAX_FILE_SIZE,
+    files: MAX_FILES
+  }
+});
+
+const allowedTypes = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "application/pdf",
+  "application/zip"
+]);
 
 function readFiles() {
   try {
@@ -46,230 +71,240 @@ function readFiles() {
   }
 }
 
-function saveFiles(files) {
-  fs.writeFileSync(DB_FILE, JSON.stringify(files, null, 2));
+function writeFiles(files) {
+  const tempFile = `${DB_FILE}.tmp`;
+  fs.writeFileSync(tempFile, JSON.stringify(files, null, 2));
+  fs.renameSync(tempFile, DB_FILE);
 }
 
-const storage = multer.diskStorage({
-  destination: (req, file, callback) => {
-    callback(null, UPLOAD_DIR);
-  },
-  filename: (req, file, callback) => {
-    callback(null, crypto.randomBytes(24).toString("hex"));
-  }
-});
-
-const upload = multer({
-  storage,
-  limits: {
-    fileSize: MAX_FILE_SIZE,
-    files: 1
-  }
-});
-
-const allowedExtensions = new Set([
-  ".png", ".jpg", ".jpeg", ".gif", ".webp",
-  ".pdf", ".txt", ".zip",
-  ".mp3", ".mp4", ".webm",
-  ".doc", ".docx", ".xls", ".xlsx"
-]);
+function safeId() {
+  return crypto.randomBytes(16).toString("hex");
+}
 
 app.get("/api/health", (req, res) => {
   res.json({
-    success: true,
-    service: "NodeDrop",
-    status: "online"
+    status: "ok",
+    service: "NodeDrop"
   });
 });
 
 app.post(
   "/api/upload",
   uploadLimiter,
-  upload.single("file"),
+  upload.array("files", MAX_FILES),
   async (req, res) => {
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        message: "No file selected."
-      });
-    }
-
     try {
-      const ext = path.extname(req.file.originalname).toLowerCase();
-
-      if (!allowedExtensions.has(ext)) {
-        fs.unlinkSync(req.file.path);
-
+      if (!req.files || req.files.length === 0) {
         return res.status(400).json({
-          success: false,
-          message: "This file type is not allowed."
+          error: "Please select at least one file."
         });
       }
 
-      const id = crypto.randomBytes(12).toString("hex");
+      const { fileTypeFromBuffer } = await import("file-type");
 
-      const record = {
-        id,
-        filename: req.file.filename,
-        originalName: path.basename(req.file.originalname),
-        size: req.file.size,
-        extension: ext,
-        uploadedAt: new Date().toISOString()
-      };
+      const detectedFiles = [];
 
-      const files = readFiles();
-      files.push(record);
-      saveFiles(files);
+      for (const file of req.files) {
+        const detected = await fileTypeFromBuffer(file.buffer);
 
-      const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get("host")}`;
+        if (!detected || !allowedTypes.has(detected.mime)) {
+          return res.status(415).json({
+            error: "One or more file types are not supported."
+          });
+        }
 
-      res.status(201).json({
-        success: true,
-        file: {
+        detectedFiles.push({
+          file,
+          detected
+        });
+      }
+
+      const records = readFiles();
+      const uploadedFiles = [];
+
+      for (const item of detectedFiles) {
+        const id = safeId();
+        const filename = `${id}.${item.detected.ext}`;
+        const destination = path.join(UPLOAD_DIR, filename);
+
+        fs.writeFileSync(destination, item.file.buffer, {
+          flag: "wx"
+        });
+
+        const record = {
+          id,
+          filename,
+          originalName: path.basename(item.file.originalname),
+          mimeType: item.detected.mime,
+          size: item.file.size,
+          createdAt: new Date().toISOString()
+        };
+
+        records.push(record);
+
+        uploadedFiles.push({
           id,
           name: record.originalName,
           size: record.size,
-          url: `${baseUrl}/f/${id}`,
-          downloadUrl: `${baseUrl}/raw/${id}`
-        }
-      });
-    } catch (error) {
-      if (req.file && fs.existsSync(req.file.path)) {
-        fs.unlinkSync(req.file.path);
+          url: `${req.protocol}://${req.get("host")}/f/${id}`
+        });
       }
 
+      writeFiles(records);
+
+      res.status(201).json({
+        success: true,
+        files: uploadedFiles
+      });
+
+    } catch (error) {
       console.error("Upload error:", error);
 
       res.status(500).json({
-        success: false,
-        message: "Upload failed."
+        error: "Upload failed. Please try again."
       });
     }
   }
 );
 
 app.get("/api/files/:id", (req, res) => {
-  const file = readFiles().find(item => item.id === req.params.id);
+  const record = readFiles().find(
+    file => file.id === req.params.id
+  );
 
-  if (!file) {
+  if (!record) {
     return res.status(404).json({
-      success: false,
-      message: "File not found."
+      error: "File not found."
     });
   }
 
   res.json({
-    success: true,
-    file: {
-      id: file.id,
-      name: file.originalName,
-      size: file.size,
-      uploadedAt: file.uploadedAt
-    }
+    id: record.id,
+    name: record.originalName,
+    size: record.size,
+    mimeType: record.mimeType,
+    createdAt: record.createdAt
   });
 });
 
 app.get("/raw/:id", (req, res) => {
-  const file = readFiles().find(item => item.id === req.params.id);
+  const record = readFiles().find(
+    file => file.id === req.params.id
+  );
 
-  if (!file) {
+  if (!record) {
     return res.status(404).send("File not found.");
   }
 
-  const filePath = path.join(UPLOAD_DIR, file.filename);
+  const filePath = path.join(UPLOAD_DIR, record.filename);
 
   if (!fs.existsSync(filePath)) {
-    return res.status(404).send("File data is missing.");
+    return res.status(404).send("File is no longer available.");
   }
 
-  res.download(filePath, file.originalName);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Type", record.mimeType);
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="${record.id}.${path.extname(record.filename).slice(1)}"`
+  );
+
+  res.sendFile(filePath);
 });
 
 app.get("/f/:id", (req, res) => {
-  const file = readFiles().find(item => item.id === req.params.id);
+  const record = readFiles().find(
+    file => file.id === req.params.id
+  );
 
-  if (!file) {
+  if (!record) {
     return res.status(404).send("File not found.");
   }
 
-  res.send(`
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Download - NodeDrop</title>
-      <style>
-        body {
-          font-family: Arial, sans-serif;
-          background: #f5f6f1;
-          color: #252b25;
-          display: grid;
-          place-items: center;
-          min-height: 100vh;
-          margin: 0;
-        }
-        .card {
-          background: white;
-          padding: 35px;
-          border-radius: 20px;
-          text-align: center;
-          width: min(400px, 85%);
-          overflow-wrap: anywhere;
-        }
-        a {
-          display: inline-block;
-          background: #829b83;
-          color: white;
-          text-decoration: none;
-          padding: 13px 25px;
-          border-radius: 10px;
-          margin-top: 20px;
-        }
-      </style>
-    </head>
-    <body>
-      <main class="card">
-        <h1>NodeDrop</h1>
-        <h2>${escapeHtml(file.originalName)}</h2>
-        <p>File size: ${file.size} bytes</p>
-        <a href="/raw/${encodeURIComponent(file.id)}">Download file</a>
-      </main>
-    </body>
-    </html>
-  `);
-});
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
+  const safeName = record.originalName.replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#39;"
   })[char]);
-}
+
+  res.type("html").send(`
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Shared file | NodeDrop</title>
+      <style>
+        body {
+          margin: 0;
+          min-height: 100vh;
+          display: grid;
+          place-items: center;
+          background: #090914;
+          color: #f7f7ff;
+          font-family: Arial, sans-serif;
+        }
+        main {
+          width: min(420px, calc(100% - 48px));
+          padding: 32px;
+          text-align: center;
+          border: 1px solid #55418a;
+          border-radius: 22px;
+          background: #17172a;
+        }
+        h1 {
+          background: linear-gradient(90deg, #a78bfa, #60a5fa, #f472b6);
+          background-clip: text;
+          color: transparent;
+        }
+        a {
+          display: inline-block;
+          margin-top: 20px;
+          padding: 13px 22px;
+          border-radius: 10px;
+          background: linear-gradient(90deg, #8b5cf6, #3b82f6);
+          color: white;
+          text-decoration: none;
+        }
+        p { color: #aaa; overflow-wrap: anywhere; }
+      </style>
+    </head>
+    <body>
+      <main>
+        <h1>NodeDrop</h1>
+        <h2>Your file is ready</h2>
+        <p>${safeName}</p>
+        <a href="/raw/${record.id}">Download file</a>
+      </main>
+    </body>
+    </html>
+  `);
+});
+
+app.use((req, res) => {
+  res.status(404).json({
+    error: "Page not found."
+  });
+});
 
 app.use((error, req, res, next) => {
   if (error instanceof multer.MulterError) {
-    const message = error.code === "LIMIT_FILE_SIZE"
-      ? "File is too large. Maximum size is 25 MB."
-      : "Upload could not be completed.";
-
     return res.status(400).json({
-      success: false,
-      message
+      error: error.code === "LIMIT_FILE_SIZE"
+        ? "File exceeds the upload size limit."
+        : "Upload limit exceeded."
     });
   }
 
   console.error(error);
 
   res.status(500).json({
-    success: false,
-    message: "Internal server error."
+    error: "Internal server error."
   });
 });
 
 app.listen(PORT, () => {
-  console.log(`NodeDrop is running on port ${PORT}`);
+  console.log(`NodeDrop server running on port ${PORT}`);
 });
