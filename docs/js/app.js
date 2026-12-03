@@ -1,136 +1,131 @@
-
 const fileInput = document.getElementById("fileInput");
+const dropZone = document.getElementById("dropZone");
 const fileName = document.getElementById("fileName");
 const uploadBtn = document.getElementById("uploadBtn");
 const uploadStatus = document.getElementById("uploadStatus");
-const languageBtn = document.getElementById("languageBtn");
-const themeBtn = document.getElementById("themeBtn");
-const uploadCard = document.querySelector(".upload-card");
+const languageToggle = document.getElementById("languageToggle");
+const themeToggle = document.getElementById("themeToggle");
 
-let currentLanguage = "fa";
+let selectedFiles = [];
+let currentLanguage = "en";
+
+const translations = {
+  en: {
+    choose: "Choose files",
+    upload: "Start uploading",
+    empty: "Maximum file size: 25 MB",
+    selected: (count) => `${count} file(s) selected`,
+    noFile: "Please choose a file first.",
+    tooLarge: "One or more files exceed the 25 MB limit.",
+    backend: "Upload service is not connected yet.",
+    theme: "Theme",
+    dark: "Dark mode",
+    light: "Light mode"
+  },
+  finglish: {
+    choose: "Entekhab file",
+    upload: "Upload ro shoro kon",
+    empty: "Hadaksar size: 25 MB",
+    selected: (count) => `${count} file entekhab shod`,
+    noFile: "Aval ye file entekhab kon.",
+    tooLarge: "Hajm yek ya chand file bishtar az 25 MB ast.",
+    backend: "Upload service hanooz vasl nashode.",
+    theme: "Theme",
+    dark: "Dark mode",
+    light: "Light mode"
+  }
+};
 
 function setLanguage(language) {
   currentLanguage = language;
 
-  document.documentElement.lang = language;
-  document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
-  document.body.dir = language === "fa" ? "rtl" : "ltr";
+  document.documentElement.lang =
+    language === "en" ? "en" : "x-finglish";
 
-  document.querySelectorAll("[data-fa][data-en]").forEach((element) => {
-    element.textContent =
-      language === "fa"
-        ? element.dataset.fa
-        : element.dataset.en;
+  document.querySelectorAll("[data-en]").forEach((element) => {
+    const value = element.dataset[language];
+
+    if (value) {
+      element.textContent = value;
+    }
   });
 
-  languageBtn.textContent = language === "fa" ? "EN" : "FA";
+  languageToggle.textContent =
+    language === "en" ? "Finglish" : "English";
 
   updateFileName();
-}
-
-function setTheme(theme) {
-  const isDark = theme === "dark";
-
-  document.body.classList.toggle("dark", isDark);
-  themeBtn.textContent = isDark ? "☀" : "☾";
-  themeBtn.setAttribute(
-    "aria-label",
-    isDark ? "Switch to light theme" : "Switch to dark theme"
-  );
-
-  try {
-    localStorage.setItem("nodedrop-theme", theme);
-  } catch (error) {
-    // Theme still works if browser storage is unavailable.
-  }
 }
 
 function updateFileName() {
-  const file = fileInput.files[0];
+  const t = translations[currentLanguage];
 
-  if (!file) {
-    fileName.textContent =
-      currentLanguage === "fa"
-        ? "هنوز فایلی انتخاب نشده"
-        : "No file selected";
-    return;
+  if (selectedFiles.length === 0) {
+    fileName.textContent = t.empty;
+  } else {
+    fileName.textContent = t.selected(selectedFiles.length);
   }
-
-  fileName.textContent = file.name;
 }
 
-function showStatus(message, isError = false) {
-  uploadStatus.textContent = message;
-  uploadStatus.style.color = isError ? "#d9534f" : "var(--primary-dark)";
+function selectFiles(files) {
+  selectedFiles = Array.from(files || []);
+  updateFileName();
+  uploadStatus.textContent = "";
 }
-
-languageBtn.addEventListener("click", () => {
-  setLanguage(currentLanguage === "fa" ? "en" : "fa");
-});
-
-themeBtn.addEventListener("click", () => {
-  const isDark = document.body.classList.contains("dark");
-  setTheme(isDark ? "light" : "dark");
-});
 
 fileInput.addEventListener("change", () => {
-  updateFileName();
-  showStatus("");
+  selectFiles(fileInput.files);
 });
 
-uploadCard.addEventListener("dragover", (event) => {
-  event.preventDefault();
-  uploadCard.classList.add("drag-over");
+["dragenter", "dragover"].forEach((eventName) => {
+  dropZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    dropZone.classList.add("drag-over");
+  });
 });
 
-uploadCard.addEventListener("dragleave", (event) => {
-  if (!uploadCard.contains(event.relatedTarget)) {
-    uploadCard.classList.remove("drag-over");
-  }
+["dragleave", "drop"].forEach((eventName) => {
+  dropZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    dropZone.classList.remove("drag-over");
+  });
 });
 
-uploadCard.addEventListener("drop", (event) => {
-  event.preventDefault();
-  uploadCard.classList.remove("drag-over");
-
-  const files = event.dataTransfer.files;
-
-  if (files.length > 0) {
-    fileInput.files = files;
-    updateFileName();
-    showStatus("");
-  }
+dropZone.addEventListener("drop", (event) => {
+  selectFiles(event.dataTransfer.files);
 });
 
-uploadBtn.addEventListener("click", async () => {
-  const file = fileInput.files[0];
-
-  if (!file) {
-    showStatus(
-      currentLanguage === "fa"
-        ? "لطفاً اول یک فایل انتخاب کن."
-        : "Please select a file first.",
-      true
-    );
-    return;
-  }
-
-  showStatus(
-    currentLanguage === "fa"
-      ? "بخش آپلود هنوز به سرور متصل نشده است."
-      : "The upload service is not connected yet.",
-    true
+languageToggle.addEventListener("click", () => {
+  setLanguage(
+    currentLanguage === "en" ? "finglish" : "en"
   );
 });
 
-setLanguage("fa");
+themeToggle.addEventListener("click", () => {
+  document.body.classList.toggle("light-theme");
 
-let savedTheme = "light";
+  const isLight = document.body.classList.contains("light-theme");
 
-try {
-  savedTheme = localStorage.getItem("nodedrop-theme") || "light";
-} catch (error) {
-  // Use the default theme.
-}
+  themeToggle.textContent = isLight
+    ? translations[currentLanguage].dark
+    : translations[currentLanguage].light;
+});
 
-setTheme(savedTheme);
+uploadBtn.addEventListener("click", () => {
+  const t = translations[currentLanguage];
+
+  if (selectedFiles.length === 0) {
+    uploadStatus.textContent = t.noFile;
+    return;
+  }
+
+  const maxSize = 25 * 1024 * 1024;
+
+  if (selectedFiles.some((file) => file.size > maxSize)) {
+    uploadStatus.textContent = t.tooLarge;
+    return;
+  }
+
+  uploadStatus.textContent = t.backend;
+});
+
+setLanguage("en");
