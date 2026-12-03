@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const express = require("express");
@@ -33,6 +34,40 @@ app.use(
     contentSecurityPolicy: false
   })
 );
+
+// CORS configuration for GitHub Pages
+const allowedOrigins = [
+  "https://resurect63.github.io"
+];
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+
+  if (allowedOrigins.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+  }
+
+  if (req.method === "OPTIONS") {
+    if (!allowedOrigins.includes(origin)) {
+      return res.sendStatus(403);
+    }
+
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET, POST, OPTIONS"
+    );
+
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type"
+    );
+
+    return res.sendStatus(204);
+  }
+
+  next();
+});
 
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -104,66 +139,71 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-app.post("/api/upload", upload.array("files", 5), async (req, res, next) => {
-  try {
-    if (!req.files || req.files.length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: "No files selected."
-      });
-    }
-
-    const { fileTypeFromBuffer } = await import("file-type");
-    const savedFiles = [];
-    const existingFiles = readFiles();
-
-    for (const file of req.files) {
-      const detected = await fileTypeFromBuffer(file.buffer);
-
-      if (!detected || !allowedTypes.has(detected.mime)) {
+app.post(
+  "/api/upload",
+  upload.array("files", 5),
+  async (req, res, next) => {
+    try {
+      if (!req.files || req.files.length === 0) {
         return res.status(400).json({
           success: false,
-          error: "Unsupported file type."
+          error: "No files selected."
         });
       }
 
-      const id = crypto.randomBytes(16).toString("hex");
-      const extension = allowedTypes.get(detected.mime);
-      const filename = `${id}.${extension}`;
-      const filePath = path.join(UPLOAD_DIR, filename);
+      const { fileTypeFromBuffer } = await import("file-type");
+      const savedFiles = [];
+      const existingFiles = readFiles();
 
-      fs.writeFileSync(filePath, file.buffer);
+      for (const file of req.files) {
+        const detected = await fileTypeFromBuffer(file.buffer);
 
-      const record = {
-        id,
-        filename,
-        name: path.basename(file.originalname),
-        mime: detected.mime,
-        size: file.size,
-        createdAt: new Date().toISOString()
-      };
+        if (!detected || !allowedTypes.has(detected.mime)) {
+          return res.status(400).json({
+            success: false,
+            error: "Unsupported file type."
+          });
+        }
 
-      existingFiles.push(record);
-      savedFiles.push({
-        id,
-        name: record.name,
-        size: record.size,
-        mime: record.mime,
-        url: `${getBaseUrl(req)}/raw/${id}`,
-        pageUrl: `${getBaseUrl(req)}/f/${id}`
+        const id = crypto.randomBytes(16).toString("hex");
+        const extension = allowedTypes.get(detected.mime);
+        const filename = `${id}.${extension}`;
+        const filePath = path.join(UPLOAD_DIR, filename);
+
+        fs.writeFileSync(filePath, file.buffer);
+
+        const record = {
+          id,
+          filename,
+          name: path.basename(file.originalname),
+          mime: detected.mime,
+          size: file.size,
+          createdAt: new Date().toISOString()
+        };
+
+        existingFiles.push(record);
+
+        savedFiles.push({
+          id,
+          name: record.name,
+          size: record.size,
+          mime: record.mime,
+          url: `${getBaseUrl(req)}/raw/${id}`,
+          pageUrl: `${getBaseUrl(req)}/f/${id}`
+        });
+      }
+
+      saveFiles(existingFiles);
+
+      res.status(201).json({
+        success: true,
+        files: savedFiles
       });
+    } catch (error) {
+      next(error);
     }
-
-    saveFiles(existingFiles);
-
-    res.status(201).json({
-      success: true,
-      files: savedFiles
-    });
-  } catch (error) {
-    next(error);
   }
-});
+);
 
 app.get("/raw/:id", (req, res) => {
   const record = readFiles().find(
