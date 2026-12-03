@@ -6,30 +6,63 @@ const resultArea = document.getElementById("resultArea");
 const uploadStatus = document.getElementById("uploadStatus");
 
 let selectedFiles = [];
+let currentLanguage = "en";
 
-const allowedExtensions = [
-  "jpg", "jpeg", "png", "gif", "webp",
-  "mp4", "webm", "pdf", "zip"
-];
+const translations = {
+  en: {
+    title: "Upload. Share. Done.",
+    subtitle: "Upload images, videos and files. Get a link and share it anywhere.",
+    select: "Select your files",
+    description: "Drag and drop files here or choose from your device.",
+    choose: "Choose Files",
+    upload: "Upload Files",
+    uploading: "Uploading...",
+    share: "Share Link",
+    direct: "Direct Link",
+    copyShare: "Copy Share Link",
+    copyDirect: "Copy Direct Link",
+    open: "Open Share Page",
+    remove: "Remove",
+    success: "Upload completed successfully.",
+    empty: "Please select at least one file.",
+    language: "English / Finglish"
+  },
+  fa: {
+    title: "Upload kon. Share kon. Tamoom!",
+    subtitle: "Ax, video va file upload kon va linkesh ro harja mikhay share kon.",
+    select: "File haye khodet ro entekhab kon",
+    description: "File ro inja bendaz ya az device entekhab kon.",
+    choose: "Entekhab File",
+    upload: "Upload File Ha",
+    uploading: "Dar hale upload...",
+    share: "Share Link",
+    direct: "Direct Link",
+    copyShare: "Copy Share Link",
+    copyDirect: "Copy Direct Link",
+    open: "Baz kardan Safhe",
+    remove: "Hazf",
+    success: "Upload ba movafaghiyat anjam shod.",
+    empty: "Aval ye file entekhab kon.",
+    language: "English / Finglish"
+  }
+};
+
+function t(key) {
+  return translations[currentLanguage][key] || key;
+}
 
 function formatSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1048576).toFixed(2)} MB`;
 }
 
 function showStatus(message, isError = false) {
-  if (!uploadStatus) return;
-
   uploadStatus.textContent = message;
-  uploadStatus.style.color = isError ? "#ff7070" : "inherit";
+  uploadStatus.style.color = isError ? "#ff7070" : "";
 }
 
 function renderFiles() {
-  if (!fileList) return;
-
   fileList.innerHTML = "";
 
   selectedFiles.forEach((file, index) => {
@@ -47,7 +80,7 @@ function renderFiles() {
 
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "Remove";
+    remove.textContent = t("remove");
     remove.addEventListener("click", () => {
       selectedFiles.splice(index, 1);
       renderFiles();
@@ -60,24 +93,21 @@ function renderFiles() {
 }
 
 function addFiles(files) {
-  const incoming = Array.from(files);
-
-  for (const file of incoming) {
-    const extension = file.name.split(".").pop().toLowerCase();
-
-    if (!allowedExtensions.includes(extension)) {
-      showStatus(`Unsupported file: ${file.name}`, true);
-      continue;
+  for (const file of Array.from(files)) {
+    if (selectedFiles.length >= 5) {
+      showStatus("Maximum 5 files allowed.", true);
+      break;
     }
 
     if (file.size > 25 * 1024 * 1024) {
-      showStatus(`${file.name} exceeds the 25 MB limit.`, true);
+      showStatus(`${file.name} exceeds 25 MB.`, true);
       continue;
     }
 
-    if (selectedFiles.length >= 5) {
-      showStatus("You can upload up to 5 files at a time.", true);
-      break;
+    if (selectedFiles.some((item) =>
+      item.name === file.name && item.size === file.size
+    )) {
+      continue;
     }
 
     selectedFiles.push(file);
@@ -86,28 +116,38 @@ function addFiles(files) {
   renderFiles();
 }
 
-if (fileInput) {
-  fileInput.addEventListener("change", (event) => {
-    addFiles(event.target.files);
-    fileInput.value = "";
-  });
-}
+fileInput.addEventListener("change", (event) => {
+  addFiles(event.target.files);
+  fileInput.value = "";
+});
 
-if (dropZone) {
-  dropZone.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    dropZone.classList.add("drag-over");
-  });
+dropZone.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  dropZone.classList.add("drag-over");
+});
 
-  dropZone.addEventListener("dragleave", () => {
-    dropZone.classList.remove("drag-over");
-  });
+dropZone.addEventListener("dragleave", () => {
+  dropZone.classList.remove("drag-over");
+});
 
-  dropZone.addEventListener("drop", (event) => {
-    event.preventDefault();
-    dropZone.classList.remove("drag-over");
-    addFiles(event.dataTransfer.files);
-  });
+dropZone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  dropZone.classList.remove("drag-over");
+  addFiles(event.dataTransfer.files);
+});
+
+async function copyText(value, button) {
+  try {
+    await navigator.clipboard.writeText(value);
+    const previous = button.textContent;
+    button.textContent = "Copied";
+
+    setTimeout(() => {
+      button.textContent = previous;
+    }, 1500);
+  } catch {
+    showStatus("Copy failed. Please copy the link manually.", true);
+  }
 }
 
 function createResultCard(file) {
@@ -118,31 +158,27 @@ function createResultCard(file) {
   heading.textContent = file.name;
 
   const shareLabel = document.createElement("p");
-  shareLabel.textContent = "Share Link";
+  shareLabel.textContent = t("share");
 
   const shareInput = document.createElement("input");
-  shareInput.type = "text";
   shareInput.readOnly = true;
   shareInput.value = file.pageUrl;
 
   const shareCopy = document.createElement("button");
-  shareCopy.type = "button";
-  shareCopy.textContent = "Copy Share Link";
+  shareCopy.textContent = t("copyShare");
   shareCopy.addEventListener("click", () => {
     copyText(file.pageUrl, shareCopy);
   });
 
   const directLabel = document.createElement("p");
-  directLabel.textContent = "Direct Link";
+  directLabel.textContent = t("direct");
 
   const directInput = document.createElement("input");
-  directInput.type = "text";
   directInput.readOnly = true;
   directInput.value = file.url;
 
   const directCopy = document.createElement("button");
-  directCopy.type = "button";
-  directCopy.textContent = "Copy Direct Link";
+  directCopy.textContent = t("copyDirect");
   directCopy.addEventListener("click", () => {
     copyText(file.url, directCopy);
   });
@@ -151,7 +187,7 @@ function createResultCard(file) {
   openLink.href = file.pageUrl;
   openLink.target = "_blank";
   openLink.rel = "noopener noreferrer";
-  openLink.textContent = "Open Share Page";
+  openLink.textContent = t("open");
 
   card.append(
     heading,
@@ -167,22 +203,9 @@ function createResultCard(file) {
   return card;
 }
 
-async function copyText(value, button) {
-  try {
-    await navigator.clipboard.writeText(value);
-    const previous = button.textContent;
-    button.textContent = "Copied";
-    setTimeout(() => {
-      button.textContent = previous;
-    }, 1500);
-  } catch {
-    showStatus("Could not copy automatically. Select and copy the link.", true);
-  }
-}
-
 async function uploadFiles() {
   if (selectedFiles.length === 0) {
-    showStatus("Please select at least one file.", true);
+    showStatus(t("empty"), true);
     return;
   }
 
@@ -193,8 +216,8 @@ async function uploadFiles() {
   });
 
   uploadButton.disabled = true;
-  uploadButton.textContent = "Uploading...";
-  showStatus("Uploading your files...");
+  uploadButton.textContent = t("uploading");
+  showStatus(t("uploading"));
 
   try {
     const response = await fetch("/api/upload", {
@@ -208,25 +231,51 @@ async function uploadFiles() {
       throw new Error(data.error || "Upload failed.");
     }
 
-    if (resultArea) {
-      resultArea.innerHTML = "";
-
-      data.files.forEach((file) => {
-        resultArea.appendChild(createResultCard(file));
-      });
-    }
+    data.files.forEach((file) => {
+      resultArea.appendChild(createResultCard(file));
+    });
 
     selectedFiles = [];
     renderFiles();
-    showStatus("Upload completed successfully.");
+    showStatus(t("success"));
   } catch (error) {
-    showStatus(error.message || "Something went wrong.", true);
+    showStatus(error.message || "Upload failed.", true);
   } finally {
     uploadButton.disabled = false;
-    uploadButton.textContent = "Upload Files";
+    uploadButton.textContent = t("upload");
   }
 }
 
-if (uploadButton) {
-  uploadButton.addEventListener("click", uploadFiles);
+uploadButton.addEventListener("click", uploadFiles);
+
+const themeToggle = document.getElementById("themeToggle");
+
+themeToggle.addEventListener("click", () => {
+  document.body.classList.toggle("light-theme");
+
+  themeToggle.textContent =
+    document.body.classList.contains("light-theme")
+      ? "Dark Theme"
+      : "Light Theme";
+});
+
+const languageToggle = document.getElementById("languageToggle");
+
+function updateLanguage() {
+  document.querySelector(".hero h1").textContent = t("title");
+  document.querySelector(".hero > p:last-child").textContent = t("subtitle");
+  document.querySelector(".drop-zone h2").textContent = t("select");
+  document.querySelector(".drop-zone > p").textContent = t("description");
+  document.querySelector(".choose-button").textContent = t("choose");
+  uploadButton.textContent = t("upload");
+  languageToggle.textContent = t("language");
+
+  renderFiles();
 }
+
+languageToggle.addEventListener("click", () => {
+  currentLanguage = currentLanguage === "en" ? "fa" : "en";
+  updateLanguage();
+});
+
+updateLanguage();
