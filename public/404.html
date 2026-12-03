@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#829b83">
+  <title>404 - Page Not Found | NodeDrop</title>
+
+  <style>
+    :root {
+      --primary: #829b83;
+      --background: #f5f6f1;
+      --surface: #ffffff;
+      --text: #252b25;
+      --muted: #788078;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: var(--background);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+
+    .container {
+      width: min(450px, 100%);
+      padding: 45px 25px;
+      background: var(--surface);
+      border-radius: 22px;
+      box-shadow: 0 15px 45px rgba(40, 60, 40, 0.08);
+    }
+
+    .code {
+      color: var(--primary);
+      font-size: 90px;
+      font-weight: bold;
+      margin-bottom: 15px;
+    }
+
+    h1 {
+      font-size: 25px;
+      margin-bottom: 15px;
+    }
+
+    p {
+      color: var(--muted);
+      line-height: 1.8;
+      margin-bottom: 25px;
+    }
+
+    a {
+      display: inline-block;
+      padding: 13px 28px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: white;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    a:hover {
+      background: #647d66;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <div class="code">404</div>
+
+    <h1>Page Not Found</h1>
+
+    <p>
+      The page you are looking for does not exist
+      or may have been moved.
+    </p>
+
+    <a href="/">Back to Home</a>
+  </main>
+</body>
+</html>
