@@ -1,13 +1,16 @@
 const API_BASE_URL = "https://nodedrop-8981.onrender.com";
 
-const fileInput = document.getElementById("fileInput");
-const uploadButton = document.getElementById("uploadButton");
-const dropZone = document.getElementById("dropZone");
-const fileList = document.getElementById("fileList");
-const resultArea = document.getElementById("resultArea");
-const uploadStatus = document.getElementById("uploadStatus");
-const themeToggle = document.getElementById("themeToggle");
-const languageToggle = document.getElementById("languageToggle");
+const $ = (selector) => document.querySelector(selector);
+const byId = (id) => document.getElementById(id);
+
+const fileInput = byId("fileInput");
+const uploadButton = byId("uploadButton");
+const dropZone = byId("dropZone");
+const fileList = byId("fileList");
+const resultArea = byId("resultArea");
+const uploadStatus = byId("uploadStatus");
+const themeToggle = byId("themeToggle");
+const languageToggle = byId("languageToggle");
 
 let selectedFiles = [];
 let currentLanguage = "en";
@@ -36,8 +39,11 @@ const translations = {
     tooMany: "Maximum 5 files allowed.",
     tooLarge: "File exceeds the 25 MB limit.",
     dark: "Dark Theme",
-    light: "Light Theme"
+    light: "Light Theme",
+    connection: "Cannot connect to the upload server. Please try again.",
+    invalidResponse: "The server returned an invalid response."
   },
+
   finglish: {
     title: "Upload kon. Share kon. Tamoom!",
     subtitle: "Ax, video va file upload kon va linkesh ro harja mikhay share kon.",
@@ -61,12 +67,21 @@ const translations = {
     tooMany: "Hadaksar 5 file mojaz ast.",
     tooLarge: "Hajm file bishtar az 25 MB ast.",
     dark: "Dark Theme",
-    light: "Light Theme"
+    light: "Light Theme",
+    connection: "Etesal be server bargharar nashod. Dobare talash kon.",
+    invalidResponse: "Pasokh server motabar nist."
   }
 };
 
 function t(key) {
   return translations[currentLanguage][key] || key;
+}
+
+function showStatus(message, isError = false) {
+  if (!uploadStatus) return;
+
+  uploadStatus.textContent = message;
+  uploadStatus.style.color = isError ? "#ff7070" : "";
 }
 
 function formatSize(bytes) {
@@ -75,12 +90,9 @@ function formatSize(bytes) {
   return `${(bytes / 1048576).toFixed(2)} MB`;
 }
 
-function showStatus(message, isError = false) {
-  uploadStatus.textContent = message;
-  uploadStatus.style.color = isError ? "#ff7070" : "";
-}
-
 function renderFiles() {
+  if (!fileList) return;
+
   fileList.innerHTML = "";
 
   selectedFiles.forEach((file, index) => {
@@ -123,55 +135,29 @@ function addFiles(files) {
       continue;
     }
 
-    const alreadySelected = selectedFiles.some(
+    const exists = selectedFiles.some(
       (item) => item.name === file.name && item.size === file.size
     );
 
-    if (!alreadySelected) {
-      selectedFiles.push(file);
-    }
+    if (!exists) selectedFiles.push(file);
   }
 
   renderFiles();
 }
 
-fileInput.addEventListener("change", (event) => {
-  addFiles(event.target.files);
-  fileInput.value = "";
-});
+function copyText(value, button) {
+  if (!value) return;
 
-["dragenter", "dragover"].forEach((eventName) => {
-  dropZone.addEventListener(eventName, (event) => {
-    event.preventDefault();
-    dropZone.classList.add("drag-over");
-  });
-});
+  navigator.clipboard.writeText(value)
+    .then(() => {
+      const previous = button.textContent;
+      button.textContent = t("copied");
 
-["dragleave", "drop"].forEach((eventName) => {
-  dropZone.addEventListener(eventName, (event) => {
-    event.preventDefault();
-    dropZone.classList.remove("drag-over");
-  });
-});
-
-dropZone.addEventListener("drop", (event) => {
-  event.preventDefault();
-  addFiles(event.dataTransfer.files);
-});
-
-async function copyText(value, button) {
-  try {
-    await navigator.clipboard.writeText(value);
-
-    const previous = button.textContent;
-    button.textContent = t("copied");
-
-    setTimeout(() => {
-      button.textContent = previous;
-    }, 1500);
-  } catch {
-    showStatus(t("copyFailed"), true);
-  }
+      setTimeout(() => {
+        button.textContent = previous;
+      }, 1500);
+    })
+    .catch(() => showStatus(t("copyFailed"), true));
 }
 
 function createResultCard(file) {
@@ -186,9 +172,10 @@ function createResultCard(file) {
 
   const shareInput = document.createElement("input");
   shareInput.readOnly = true;
-  shareInput.value = file.pageUrl;
+  shareInput.value = file.pageUrl || "";
 
   const shareCopy = document.createElement("button");
+  shareCopy.type = "button";
   shareCopy.textContent = t("copyShare");
   shareCopy.addEventListener("click", () => {
     copyText(file.pageUrl, shareCopy);
@@ -199,16 +186,17 @@ function createResultCard(file) {
 
   const directInput = document.createElement("input");
   directInput.readOnly = true;
-  directInput.value = file.url;
+  directInput.value = file.url || "";
 
   const directCopy = document.createElement("button");
+  directCopy.type = "button";
   directCopy.textContent = t("copyDirect");
   directCopy.addEventListener("click", () => {
     copyText(file.url, directCopy);
   });
 
   const openLink = document.createElement("a");
-  openLink.href = file.pageUrl;
+  openLink.href = file.pageUrl || file.url || "#";
   openLink.target = "_blank";
   openLink.rel = "noopener noreferrer";
   openLink.textContent = t("open");
@@ -228,10 +216,12 @@ function createResultCard(file) {
 }
 
 async function uploadFiles() {
-  if (selectedFiles.length === 0) {
+  if (!selectedFiles.length) {
     showStatus(t("empty"), true);
     return;
   }
+
+  if (!uploadButton) return;
 
   const formData = new FormData();
 
@@ -249,61 +239,123 @@ async function uploadFiles() {
       body: formData
     });
 
-    const data = await response.json();
+    let data;
+
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error(t("invalidResponse"));
+    }
 
     if (!response.ok || !data.success) {
       throw new Error(data.error || t("failed"));
     }
 
+    if (!Array.isArray(data.files) || !data.files.length) {
+      throw new Error(t("invalidResponse"));
+    }
+
     data.files.forEach((file) => {
-      resultArea.appendChild(createResultCard(file));
+      if (resultArea) {
+        resultArea.appendChild(createResultCard(file));
+      }
     });
 
     selectedFiles = [];
     renderFiles();
     showStatus(t("success"));
+
   } catch (error) {
     console.error("NodeDrop upload error:", error);
-    showStatus(error.message || t("failed"), true);
+
+    const message = error instanceof TypeError
+      ? t("connection")
+      : error.message || t("failed");
+
+    showStatus(message, true);
+
   } finally {
     uploadButton.disabled = false;
     uploadButton.textContent = t("upload");
   }
 }
 
-uploadButton.addEventListener("click", uploadFiles);
-
-themeToggle.addEventListener("click", () => {
-  document.body.classList.toggle("light-theme");
-
-  themeToggle.textContent =
-    document.body.classList.contains("light-theme")
-      ? t("dark")
-      : t("light");
-});
-
 function updateLanguage() {
-  document.documentElement.lang = "en";
+  const heroTitle = $(".hero h1");
+  const heroSubtitle = $(".hero > p:last-child");
+  const dropTitle = $(".drop-zone h2");
+  const dropDescription = $(".drop-zone > p");
+  const chooseButton = $(".choose-button");
 
-  document.querySelector(".hero h1").textContent = t("title");
-  document.querySelector(".hero > p:last-child").textContent = t("subtitle");
-  document.querySelector(".drop-zone h2").textContent = t("select");
-  document.querySelector(".drop-zone > p").textContent = t("description");
-  document.querySelector(".choose-button").textContent = t("choose");
-  uploadButton.textContent = t("upload");
-  languageToggle.textContent = t("language");
+  if (heroTitle) heroTitle.textContent = t("title");
+  if (heroSubtitle) heroSubtitle.textContent = t("subtitle");
+  if (dropTitle) dropTitle.textContent = t("select");
+  if (dropDescription) dropDescription.textContent = t("description");
+  if (chooseButton) chooseButton.textContent = t("choose");
 
-  themeToggle.textContent =
-    document.body.classList.contains("light-theme")
+  if (uploadButton && !uploadButton.disabled) {
+    uploadButton.textContent = t("upload");
+  }
+
+  if (languageToggle) {
+    languageToggle.textContent = t("language");
+  }
+
+  if (themeToggle) {
+    themeToggle.textContent = document.body.classList.contains("light-theme")
       ? t("dark")
       : t("light");
+  }
 
   renderFiles();
 }
 
-languageToggle.addEventListener("click", () => {
-  currentLanguage = currentLanguage === "en" ? "finglish" : "en";
-  updateLanguage();
-});
+function initialize() {
+  if (!fileInput || !uploadButton || !dropZone ||
+      !fileList || !resultArea || !uploadStatus ||
+      !themeToggle || !languageToggle) {
+    console.error("NodeDrop: One or more required HTML elements are missing.");
+    showStatus("Site initialization failed. Please check the HTML elements.", true);
+    return;
+  }
 
-updateLanguage();
+  fileInput.addEventListener("change", (event) => {
+    addFiles(event.target.files);
+    fileInput.value = "";
+  });
+
+  ["dragenter", "dragover"].forEach((eventName) => {
+    dropZone.addEventListener(eventName, (event) => {
+      event.preventDefault();
+      dropZone.classList.add("drag-over");
+    });
+  });
+
+  ["dragleave", "drop"].forEach((eventName) => {
+    dropZone.addEventListener(eventName, (event) => {
+      event.preventDefault();
+      dropZone.classList.remove("drag-over");
+    });
+  });
+
+  dropZone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    addFiles(event.dataTransfer.files);
+  });
+
+  uploadButton.addEventListener("click", uploadFiles);
+
+  themeToggle.addEventListener("click", () => {
+    document.body.classList.toggle("light-theme");
+    updateLanguage();
+  });
+
+  languageToggle.addEventListener("click", () => {
+    currentLanguage = currentLanguage === "en" ? "finglish" : "en";
+    updateLanguage();
+  });
+
+  updateLanguage();
+}
+
+initialize();
