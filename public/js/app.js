@@ -1,123 +1,139 @@
 const fileInput = document.getElementById("fileInput");
+const dropZone = document.getElementById("dropZone");
 const fileName = document.getElementById("fileName");
 const uploadBtn = document.getElementById("uploadBtn");
 const uploadStatus = document.getElementById("uploadStatus");
-const languageBtn = document.getElementById("languageBtn");
-const themeBtn = document.getElementById("themeBtn");
-const uploadCard = document.querySelector(".upload-card");
+const languageToggle = document.getElementById("languageToggle");
+const themeToggle = document.getElementById("themeToggle");
 
+let selectedFiles = [];
 let currentLanguage = "en";
+
+const translations = {
+  en: {
+    empty: "Maximum file size: 25 MB",
+    selected: count => `${count} file(s) selected`,
+    noFile: "Please choose a file first.",
+    tooLarge: "One or more files exceed the 25 MB limit.",
+    uploading: "Uploading...",
+    success: "Upload complete!",
+    failed: "Upload failed. Please try again.",
+    copy: "Copy link",
+    copied: "Link copied!",
+    theme: "Theme",
+    dark: "Dark mode",
+    light: "Light mode"
+  },
+  finglish: {
+    empty: "Hadaksar size: 25 MB",
+    selected: count => `${count} file entekhab shod`,
+    noFile: "Aval ye file entekhab kon.",
+    tooLarge: "Hajm file bishtar az 25 MB ast.",
+    uploading: "Dar hale upload...",
+    success: "Upload ba movafaghiat anjam shod!",
+    failed: "Upload anjam nashod. Dobare talash kon.",
+    copy: "Copy link",
+    copied: "Link copy shod!",
+    theme: "Theme",
+    dark: "Dark mode",
+    light: "Light mode"
+  }
+};
 
 function setLanguage(language) {
   currentLanguage = language;
 
-  document.documentElement.lang = language;
-  document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
-  document.body.dir = language === "fa" ? "rtl" : "ltr";
+  document.documentElement.lang =
+    language === "en" ? "en" : "x-finglish";
 
-  document.querySelectorAll("[data-fa][data-en]").forEach((element) => {
-    element.textContent =
-      language === "fa"
-        ? element.dataset.fa
-        : element.dataset.en;
+  document.querySelectorAll("[data-en]").forEach(element => {
+    const value = element.dataset[language];
+
+    if (value) element.textContent = value;
   });
 
-  languageBtn.textContent = language === "fa" ? "EN" : "FA";
+  languageToggle.textContent =
+    language === "en" ? "Finglish" : "English";
 
   updateFileName();
-}
-
-function setTheme(theme) {
-  const isDark = theme === "dark";
-
-  document.body.classList.toggle("dark", isDark);
-  themeBtn.textContent = isDark ? "☀" : "☾";
-
-  try {
-    localStorage.setItem("nodedrop-theme", theme);
-  } catch (error) {
-    // Continue without saving the preference.
-  }
 }
 
 function updateFileName() {
-  const file = fileInput.files[0];
+  const t = translations[currentLanguage];
 
-  if (!file) {
-    fileName.textContent =
-      currentLanguage === "fa"
-        ? "هنوز فایلی انتخاب نشده"
-        : "No file selected";
-    return;
-  }
-
-  fileName.textContent = file.name;
+  fileName.textContent = selectedFiles.length
+    ? t.selected(selectedFiles.length)
+    : t.empty;
 }
 
-function showStatus(message, isError = false) {
-  uploadStatus.textContent = message;
-  uploadStatus.style.color = isError ? "#d9534f" : "var(--primary-dark)";
+function selectFiles(files) {
+  selectedFiles = Array.from(files || []);
+  updateFileName();
+  uploadStatus.textContent = "";
 }
-
-languageBtn.addEventListener("click", () => {
-  setLanguage(currentLanguage === "fa" ? "en" : "fa");
-});
-
-themeBtn.addEventListener("click", () => {
-  const isDark = document.body.classList.contains("dark");
-  setTheme(isDark ? "light" : "dark");
-});
 
 fileInput.addEventListener("change", () => {
-  updateFileName();
-  showStatus("");
+  selectFiles(fileInput.files);
 });
 
-uploadCard.addEventListener("dragover", (event) => {
-  event.preventDefault();
-  uploadCard.classList.add("drag-over");
+["dragenter", "dragover"].forEach(eventName => {
+  dropZone.addEventListener(eventName, event => {
+    event.preventDefault();
+    dropZone.classList.add("drag-over");
+  });
 });
 
-uploadCard.addEventListener("dragleave", (event) => {
-  if (!uploadCard.contains(event.relatedTarget)) {
-    uploadCard.classList.remove("drag-over");
-  }
+["dragleave", "drop"].forEach(eventName => {
+  dropZone.addEventListener(eventName, event => {
+    event.preventDefault();
+    dropZone.classList.remove("drag-over");
+  });
 });
 
-uploadCard.addEventListener("drop", (event) => {
-  event.preventDefault();
-  uploadCard.classList.remove("drag-over");
+dropZone.addEventListener("drop", event => {
+  selectFiles(event.dataTransfer.files);
+});
 
-  if (event.dataTransfer.files.length > 0) {
-    fileInput.files = event.dataTransfer.files;
-    updateFileName();
-    showStatus("");
-  }
+languageToggle.addEventListener("click", () => {
+  setLanguage(
+    currentLanguage === "en" ? "finglish" : "en"
+  );
+});
+
+themeToggle.addEventListener("click", () => {
+  document.body.classList.toggle("light-theme");
+
+  const t = translations[currentLanguage];
+
+  themeToggle.textContent =
+    document.body.classList.contains("light-theme")
+      ? t.dark
+      : t.light;
 });
 
 uploadBtn.addEventListener("click", async () => {
-  const file = fileInput.files[0];
+  const t = translations[currentLanguage];
 
-  if (!file) {
-    showStatus(
-      currentLanguage === "fa"
-        ? "لطفاً اول یک فایل انتخاب کن."
-        : "Please select a file first.",
-      true
-    );
+  if (!selectedFiles.length) {
+    uploadStatus.textContent = t.noFile;
+    return;
+  }
+
+  const maxSize = 25 * 1024 * 1024;
+
+  if (selectedFiles.some(file => file.size > maxSize)) {
+    uploadStatus.textContent = t.tooLarge;
     return;
   }
 
   const formData = new FormData();
-  formData.append("file", file);
+
+  selectedFiles.forEach(file => {
+    formData.append("files", file);
+  });
 
   uploadBtn.disabled = true;
-
-  showStatus(
-    currentLanguage === "fa"
-      ? "در حال آپلود فایل..."
-      : "Uploading file..."
-  );
+  uploadStatus.textContent = t.uploading;
 
   try {
     const response = await fetch("/api/upload", {
@@ -127,78 +143,50 @@ uploadBtn.addEventListener("click", async () => {
 
     const result = await response.json();
 
-    if (!response.ok || !result.success) {
-      throw new Error(result.message || "Upload failed.");
+    if (!response.ok || !result.files?.length) {
+      throw new Error(result.error || "Upload failed");
     }
 
-    const shareUrl = result.file.url;
+    uploadStatus.textContent = t.success;
 
-    uploadStatus.innerHTML = "";
+    result.files.forEach(file => {
+      const link = document.createElement("a");
+      link.href = file.url;
+      link.textContent = file.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.className = "uploaded-file-link";
 
-    const successMessage = document.createElement("p");
-    successMessage.textContent =
-      currentLanguage === "fa"
-        ? "فایل با موفقیت آپلود شد."
-        : "File uploaded successfully.";
+      const copyButton = document.createElement("button");
+      copyButton.type = "button";
+      copyButton.textContent = t.copy;
 
-    const link = document.createElement("a");
-    link.href = shareUrl;
-    link.textContent = shareUrl;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
+      copyButton.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(file.url);
+          copyButton.textContent = t.copied;
+        } catch {
+          copyButton.textContent = "Copy unavailable";
+        }
+      });
 
-    const copyButton = document.createElement("button");
-    copyButton.type = "button";
-    copyButton.textContent =
-      currentLanguage === "fa" ? "کپی لینک" : "Copy link";
+      const item = document.createElement("div");
+      item.className = "uploaded-file-result";
+      item.append(link, copyButton);
 
-    copyButton.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(shareUrl);
-        copyButton.textContent =
-          currentLanguage === "fa" ? "کپی شد" : "Copied";
-      } catch {
-        showStatus(
-          currentLanguage === "fa"
-            ? "کپی لینک ممکن نبود."
-            : "Could not copy the link.",
-          true
-        );
-      }
+      uploadStatus.appendChild(item);
     });
 
-    uploadStatus.append(
-      successMessage,
-      document.createElement("br"),
-      link,
-      document.createElement("br"),
-      copyButton
-    );
-
+    selectedFiles = [];
     fileInput.value = "";
     updateFileName();
 
   } catch (error) {
-    showStatus(
-      error.message ||
-        (currentLanguage === "fa"
-          ? "آپلود انجام نشد."
-          : "Upload failed."),
-      true
-    );
+    uploadStatus.textContent =
+      `${t.failed} ${error.message}`;
   } finally {
     uploadBtn.disabled = false;
   }
 });
 
 setLanguage("en");
-
-let savedTheme = "light";
-
-try {
-  savedTheme = localStorage.getItem("nodedrop-theme") || "light";
-} catch (error) {
-  // Use the default theme.
-}
-
-setTheme(savedTheme);
