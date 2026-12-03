@@ -1,119 +1,140 @@
 
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#829b83">
-  <meta name="description" content="NodeDrop - آپلود و اشتراک‌گذاری آسان فایل‌ها">
-  <title>NodeDrop | آپلود فایل</title>
+  <meta name="theme-color" content="#090914">
+  <meta name="description" content="NodeDrop - Upload, store and share your files.">
+  <title>NodeDrop — File Sharing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
 
-  <header class="header">
-    <a class="logo" href="./">
-      <span class="logo-icon">N</span>
-      <span>NodeDrop</span>
+<body>
+  <div class="background-effects">
+    <div class="glow glow-one"></div>
+    <div class="glow glow-two"></div>
+    <div class="glow glow-three"></div>
+  </div>
+
+  <header class="navbar">
+    <a class="brand" href="#">
+      <span class="brand-icon">N</span>
+      <span>Node<span class="brand-gradient">Drop</span></span>
     </a>
 
-    <nav class="nav">
-      <a href="#upload" data-fa="آپلود فایل" data-en="Upload">آپلود فایل</a>
-      <a href="#about" data-fa="درباره ما" data-en="About">درباره ما</a>
+    <nav class="nav-links">
+      <a href="#upload" data-en="Upload" data-finglish="Upload">Upload</a>
+      <a href="#features" data-en="Features" data-finglish="Features">Features</a>
     </nav>
 
-    <div class="header-actions">
-      <button id="languageBtn" class="small-btn">EN</button>
-      <button id="themeBtn" class="small-btn" aria-label="تغییر پوسته">☾</button>
+    <div class="nav-actions">
+      <button class="nav-button" id="languageToggle" type="button">Finglish</button>
+      <button class="nav-button theme-button" id="themeToggle" type="button" aria-label="Toggle theme">Theme</button>
     </div>
   </header>
 
   <main>
     <section class="hero">
-      <span class="eyebrow" data-fa="ساده، سریع، امن" data-en="Simple, fast, secure">
-        ساده، سریع، امن
-      </span>
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        <span data-en="Your files. Your links. Your space." data-finglish="File-hat, link-hat, space-khodet.">Your files. Your links. Your space.</span>
+      </div>
 
-      <h1 data-fa="فایل‌هات رو راحت به اشتراک بذار"
-          data-en="Share your files with ease">
-        فایل‌هات رو راحت به اشتراک بذار
+      <h1>
+        Share files.<br>
+        <span class="gradient-text" data-en="Without limits." data-finglish="Bedoone dardesar.">Without limits.</span>
       </h1>
 
-      <p data-fa="فایل‌هات رو آپلود کن و لینک اختصاصی دریافت کن."
-         data-en="Upload your files and get a unique sharing link.">
-        فایل‌هات رو آپلود کن و لینک اختصاصی دریافت کن.
+      <p class="hero-description"
+         data-en="A simple, fast and beautiful way to upload your files and share them anywhere."
+         data-finglish="Yek rah sade, sari va ghashang baraye upload va share kardan file-hat.">
+        A simple, fast and beautiful way to upload your files and share them anywhere.
       </p>
-    </section>
 
-    <section class="upload-section" id="upload">
-      <div class="upload-card">
-        <div class="upload-icon">↑</div>
+      <section class="upload-card" id="upload">
+        <div class="upload-card-top">
+          <div>
+            <span class="eyebrow">NODEDROP / UPLOAD</span>
+            <h2 data-en="Drop it like it's yours." data-finglish="File-ro bendaz inja!">Drop it like it's yours.</h2>
+          </div>
+          <div class="upload-symbol">+</div>
+        </div>
 
-        <h2 data-fa="فایل خودت رو انتخاب کن"
-            data-en="Choose your file">
-          فایل خودت رو انتخاب کن
-        </h2>
+        <div class="drop-zone" id="dropZone">
+          <div class="upload-icon">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"
+                stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
 
-        <p data-fa="فایل رو اینجا انتخاب کن یا بکش و رها کن"
-           data-en="Choose a file or drag and drop it here">
-          فایل رو اینجا انتخاب کن یا بکش و رها کن
-        </p>
+          <h3 data-en="Drag your files here" data-finglish="File-hato bekesh inja">Drag your files here</h3>
+          <p data-en="or choose a file from your device" data-finglish="ya az device khodet entekhab kon">or choose a file from your device</p>
 
-        <label class="file-button" for="fileInput"
-          data-fa="انتخاب فایل" data-en="Select file">
-          انتخاب فایل
-        </label>
+          <label class="choose-button" for="fileInput"
+            data-en="Choose files" data-finglish="Entekhab file">Choose files</label>
+          <input type="file" id="fileInput" hidden multiple>
+          <p class="file-note" id="fileName">Maximum file size: 25 MB</p>
+        </div>
 
-        <input type="file" id="fileInput" hidden>
-
-        <p id="fileName" class="file-name"
-           data-fa="هنوز فایلی انتخاب نشده"
-           data-en="No file selected">
-          هنوز فایلی انتخاب نشده
-        </p>
-
-        <button id="uploadBtn" class="upload-button"
-          data-fa="آپلود فایل" data-en="Upload file">
-          آپلود فایل
+        <button class="upload-button" id="uploadBtn" type="button">
+          <span data-en="Start uploading" data-finglish="Upload ro shoro kon">Start uploading</span>
+          <span aria-hidden="true">→</span>
         </button>
 
-        <div id="uploadStatus" class="status"></div>
+        <p class="upload-status" id="uploadStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <div class="trust-line">
+        <span>FAST</span>
+        <span class="trust-separator"></span>
+        <span>SIMPLE</span>
+        <span class="trust-separator"></span>
+        <span>NODEDROP</span>
       </div>
     </section>
 
-    <section class="features" id="about">
-      <article class="feature">
-        <span>⚡</span>
-        <h3 data-fa="سریع و آسان" data-en="Fast and easy">سریع و آسان</h3>
-        <p data-fa="بدون مراحل پیچیده فایل‌هات رو به اشتراک بذار."
-           data-en="Share files without complicated steps.">
-          بدون مراحل پیچیده فایل‌هات رو به اشتراک بذار.
-        </p>
-      </article>
+    <section class="features" id="features">
+      <div class="section-heading">
+        <span class="eyebrow">WHY NODEDROP</span>
+        <h2 data-en="Made to make sharing easier." data-finglish="Sharing ro rahat-tar mikone.">Made to make sharing easier.</h2>
+      </div>
 
-      <article class="feature">
-        <span>🔗</span>
-        <h3 data-fa="لینک اختصاصی" data-en="Unique links">لینک اختصاصی</h3>
-        <p data-fa="برای فایل‌هات لینک اختصاصی دریافت کن."
-           data-en="Get a unique link for every file.">
-          برای فایل‌هات لینک اختصاصی دریافت کن.
-        </p>
-      </article>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-icon purple">01</div>
+          <h3 data-en="Simple uploads" data-finglish="Upload-e sade">Simple uploads</h3>
+          <p data-en="Choose your files and get ready to share."
+             data-finglish="File-hato entekhab kon va amade share bash.">Choose your files and get ready to share.</p>
+        </article>
 
-      <article class="feature">
-        <span>🌙</span>
-        <h3 data-fa="ظاهر دلخواه" data-en="Your theme">ظاهر دلخواه</h3>
-        <p data-fa="بین حالت روشن و تاریک جابه‌جا شو."
-           data-en="Switch between light and dark themes.">
-          بین حالت روشن و تاریک جابه‌جا شو.
-        </p>
-      </article>
+        <article class="feature-card">
+          <div class="feature-icon blue">02</div>
+          <h3 data-en="Shareable links" data-finglish="Link-e ghabel share">Shareable links</h3>
+          <p data-en="Share your uploaded files with a simple link."
+             data-finglish="File-hato ba yek link sade share kon.">Share your uploaded files with a simple link.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon pink">03</div>
+          <h3 data-en="Clean experience" data-finglish="Tajrobe-ye tamiz">Clean experience</h3>
+          <p data-en="A focused interface that keeps things simple."
+             data-finglish="Ye mohit sade ke hamechi ro moratab negah midare.">A focused interface that keeps things simple.</p>
+        </article>
+      </div>
     </section>
   </main>
 
   <footer class="footer">
-    <p>© 2026 NodeDrop — <span data-fa="تمام حقوق محفوظ است."
-      data-en="All rights reserved.">تمام حقوق محفوظ است.</span></p>
+    <a class="brand footer-brand" href="#">
+      <span class="brand-icon">N</span>
+      <span>Node<span class="brand-gradient">Drop</span></span>
+    </a>
+    <p>Made for sharing. © 2026 NodeDrop.</p>
   </footer>
 
   <script src="js/app.js"></script>
