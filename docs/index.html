@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#829b83">
+  <meta name="description" content="NodeDrop - آپلود و اشتراک‌گذاری آسان فایل‌ها">
+  <title>NodeDrop | آپلود فایل</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="header">
+    <a class="logo" href="./">
+      <span class="logo-icon">N</span>
+      <span>NodeDrop</span>
+    </a>
+
+    <nav class="nav">
+      <a href="#upload" data-fa="آپلود فایل" data-en="Upload">آپلود فایل</a>
+      <a href="#about" data-fa="درباره ما" data-en="About">درباره ما</a>
+    </nav>
+
+    <div class="header-actions">
+      <button id="languageBtn" class="small-btn">EN</button>
+      <button id="themeBtn" class="small-btn" aria-label="تغییر پوسته">☾</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <span class="eyebrow" data-fa="ساده، سریع، امن" data-en="Simple, fast, secure">
+        ساده، سریع، امن
+      </span>
+
+      <h1 data-fa="فایل‌هات رو راحت به اشتراک بذار"
+          data-en="Share your files with ease">
+        فایل‌هات رو راحت به اشتراک بذار
+      </h1>
+
+      <p data-fa="فایل‌هات رو آپلود کن و لینک اختصاصی دریافت کن."
+         data-en="Upload your files and get a unique sharing link.">
+        فایل‌هات رو آپلود کن و لینک اختصاصی دریافت کن.
+      </p>
+    </section>
+
+    <section class="upload-section" id="upload">
+      <div class="upload-card">
+        <div class="upload-icon">↑</div>
+
+        <h2 data-fa="فایل خودت رو انتخاب کن"
+            data-en="Choose your file">
+          فایل خودت رو انتخاب کن
+        </h2>
+
+        <p data-fa="فایل رو اینجا انتخاب کن یا بکش و رها کن"
+           data-en="Choose a file or drag and drop it here">
+          فایل رو اینجا انتخاب کن یا بکش و رها کن
+        </p>
+
+        <label class="file-button" for="fileInput"
+          data-fa="انتخاب فایل" data-en="Select file">
+          انتخاب فایل
+        </label>
+
+        <input type="file" id="fileInput" hidden>
+
+        <p id="fileName" class="file-name"
+           data-fa="هنوز فایلی انتخاب نشده"
+           data-en="No file selected">
+          هنوز فایلی انتخاب نشده
+        </p>
+
+        <button id="uploadBtn" class="upload-button"
+          data-fa="آپلود فایل" data-en="Upload file">
+          آپلود فایل
+        </button>
+
+        <div id="uploadStatus" class="status"></div>
+      </div>
+    </section>
+
+    <section class="features" id="about">
+      <article class="feature">
+        <span>⚡</span>
+        <h3 data-fa="سریع و آسان" data-en="Fast and easy">سریع و آسان</h3>
+        <p data-fa="بدون مراحل پیچیده فایل‌هات رو به اشتراک بذار."
+           data-en="Share files without complicated steps.">
+          بدون مراحل پیچیده فایل‌هات رو به اشتراک بذار.
+        </p>
+      </article>
+
+      <article class="feature">
+        <span>🔗</span>
+        <h3 data-fa="لینک اختصاصی" data-en="Unique links">لینک اختصاصی</h3>
+        <p data-fa="برای فایل‌هات لینک اختصاصی دریافت کن."
+           data-en="Get a unique link for every file.">
+          برای فایل‌هات لینک اختصاصی دریافت کن.
+        </p>
+      </article>
+
+      <article class="feature">
+        <span>🌙</span>
+        <h3 data-fa="ظاهر دلخواه" data-en="Your theme">ظاهر دلخواه</h3>
+        <p data-fa="بین حالت روشن و تاریک جابه‌جا شو."
+           data-en="Switch between light and dark themes.">
+          بین حالت روشن و تاریک جابه‌جا شو.
+        </p>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>© 2026 NodeDrop — <span data-fa="تمام حقوق محفوظ است."
+      data-en="All rights reserved.">تمام حقوق محفوظ است.</span></p>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
